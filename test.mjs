@@ -15,3 +15,21 @@ test('failure evidence, recovery and privacy',()=>{
  assert.doesNotMatch(JSON.stringify([b,world([main,b])]),/secret|private/)
  b.events.push(cmd(0));assert.equal(world([main,b])[1].errors,0)
 })
+import {scan} from './reader.ts'
+import fs from 'node:fs'
+import {tmpdir} from 'node:os'
+test('workspace boundary, partial line, restart, truncation',()=>{
+ const dir=fs.mkdtempSync(tmpdir()+'/bot-'),path=dir+'/one.jsonl'
+ const meta=JSON.stringify({type:'session_meta',payload:{cwd:dir,id:'x'}})+'\n'
+ const line=JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'task_started',turn_id:'z'}})
+ fs.writeFileSync(path,meta+line)
+ const run=()=>scan(dir,[dir],dir+'/cache')
+ assert.equal(scan(dir,['/other'],dir+'/cache')[0].nodes.length,0)
+ assert.equal(run()[0].nodes[0].turns,0)
+ fs.appendFileSync(path,'\n')
+ assert.equal(run()[0].nodes[0].turns,1)
+ assert.equal(run()[0].nodes[0].turns,1)
+ fs.writeFileSync(path,meta)
+ assert.equal(run()[0].nodes[0].turns,0)
+ fs.rmSync(dir,{recursive:true})
+})
