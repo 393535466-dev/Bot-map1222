@@ -88,3 +88,70 @@ test("one plot per thread, roads connect only known parents", () => {
   assert.equal(nodes[2].road, -1);
   assert.equal(new Set(nodes.map((n) => n.x + "," + n.y)).size, 33);
 });
+test("same inode rewrite cannot cross workspaces", () => {
+  const dir = fs.mkdtempSync(tmpdir() + "/bot-"),
+    file = dir + "/a.jsonl";
+  const write = (cwd) =>
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ type: "session_meta", payload: { cwd, id: "id" } }) +
+        "\n" +
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          type: "event_msg",
+          payload: { type: "task_started", turn_id: "secret-turn" },
+        }) +
+        "\n",
+    );
+  write(dir);
+  scan(dir, [dir], dir + "/cache");
+  write(dir + "/unrelated");
+  assert.equal(scan(dir, [dir], dir + "/cache")[0].nodes.length, 0);
+  assert.ok(!fs.readFileSync(dir + "/cache").includes("secret-turn"));
+  fs.rmSync(dir, { recursive: true });
+});
+test("keep each interaction target and validate progress", async () => {
+  const { stepsFor } = await import("./events.ts");
+  const msg = (peer) => ({ type: "协作交流", at: 1, peer });
+  assert.deepEqual(
+    world([{ id: "a", events: [msg("b"), msg("c")] }])[0].peers,
+    ["b", "c"],
+  );
+  assert.deepEqual(stepsFor([null]), []);
+  assert.deepEqual(stepsFor([["测试", true]]), [["测试", true]]);
+});
+test("recognize a Git authentication failure without exposing its output", () => {
+  const e = evt("item_completed", {
+    item: {
+      type: "CommandExecution",
+      command: ["git push"],
+      exit_code: 128,
+      aggregated_output: "fatal: could not read Username for private-url",
+    },
+  });
+  assert.match(e.reason, /凭据/);
+  assert.ok(!JSON.stringify(e).includes("private-url"));
+});
+test("Git recovery needs matching target and a successful result", () => {
+  const push = (command, code) =>
+    evt("item_completed", {
+      item: {
+        type: "CommandExecution",
+        command: ["sh", "-c", command],
+        exit_code: code,
+      },
+    });
+  const events = [
+    start("push"),
+    push("git status; git push origin HEAD:main", 128),
+    push("git push origin HEAD:other", 0),
+  ];
+  assert.equal(world([{ id: "a", events }])[0].errors, 1);
+  events.push(push("git push origin HEAD:main", 0));
+  assert.equal(world([{ id: "a", events }])[0].errors, 0);
+});
+test("SIGTERM does not imply a blocker", () => {
+  const p = world([{ id: "a", events: [start("t"), cmd(143)] }])[0];
+  assert.equal(p.errors, 0);
+  assert.match(p.feed[0].label, /终止/);
+});

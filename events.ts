@@ -23,7 +23,29 @@ export function filterEvent(row: any) {
         : /cat >|apply_patch|mkdir /.test(raw)
           ? "编写代码"
           : "执行命令";
-    return { at, type, key: hash(raw), code };
+    const output = code ? String(a.aggregated_output || "") : "";
+    const reason = /could not read Username|Authentication failed/i.test(output)
+      ? "Git 凭据不可用，检查远端认证方式。"
+      : /EADDRINUSE/.test(output)
+        ? "端口已占用，检查正在运行的服务。"
+        : /MODULE_NOT_FOUND/.test(output)
+          ? "模块缺失，检查依赖和导入路径。"
+          : /Permission denied/.test(output)
+            ? "访问被拒绝，检查权限。"
+            : undefined;
+    const script = Array.isArray(a.command)
+      ? String(a.command.at(-1))
+      : String(a.command);
+    const push = script.match(
+      /(?:^|[;\n])\s*(git push [\w.-]+ HEAD:[\w./-]+)\s*$/,
+    );
+    return {
+      at,
+      type: push ? "提交代码" : type,
+      key: hash(push?.[1] || raw),
+      code,
+      reason,
+    };
   }
   if (a.type === "SubAgentActivity")
     return {
@@ -66,7 +88,11 @@ export function world(files: Input[]) {
       messages = 0,
       peer,
       actions = 0;
-    const failures = new Map<string, { count: number; code: number }>(),
+    const peers = new Set<string>();
+    const failures = new Map<
+        string,
+        { count: number; code: number; reason?: string }
+      >(),
       feed: any[] = [];
     for (const e of events) {
       if (e.type === "task_started") {
@@ -94,15 +120,18 @@ export function world(files: Input[]) {
       if (e.type === "协作交流") {
         messages++;
         peer = e.peer;
+        if (peer) peers.add(peer);
       }
       if (e.key && e.code !== null) {
-        if (e.code !== 0) {
+        if (e.code === 143 || e.code === 130) label += " · 进程终止";
+        else if (e.code !== 0) {
           failures.set(e.key, {
             count: (failures.get(e.key)?.count || 0) + 1,
             code: e.code,
+            reason: e.reason,
           });
           label += " · 失败";
-        } else failures.delete(e.key);
+        } else if (failures.delete(e.key)) label += " · 已恢复";
       }
       feed.push({ at, label });
       if (feed.length > 12) feed.shift();
@@ -120,7 +149,21 @@ export function world(files: Input[]) {
       actions,
       errors: issue?.count || 0,
       code: issue?.code,
+      reason: issue?.reason,
+      peers: [...peers],
       feed: feed.reverse(),
     };
   });
+}
+
+export function stepsFor(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter(
+        (s) =>
+          Array.isArray(s) &&
+          s.length === 2 &&
+          typeof s[0] === "string" &&
+          typeof s[1] === "boolean",
+      )
+    : [];
 }

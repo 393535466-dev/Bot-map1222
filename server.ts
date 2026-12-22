@@ -1,3 +1,4 @@
+import { stepsFor } from "./events.ts";
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -7,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { scan } from "./reader.ts";
 const local = ".local";
 fs.mkdirSync(local, { recursive: true, mode: 0o700 });
-const token = randomBytes(24).toString("hex"),
+const token = process.env.BOTMAP_TOKEN || randomBytes(24).toString("hex"),
   port = Number(process.env.PORT || 4317),
   host = "127.0.0.1:" + port;
 const roots = [
@@ -56,10 +57,12 @@ server.on("upgrade", (req, socket, head) => {
   });
 });
 function poll() {
-  const data = scan(dir, roots, local + "/cache");
+  const data = scan(dir, roots, local + "/cache-v2");
   let steps = [];
   try {
-    steps = JSON.parse(fs.readFileSync(local + "/steps.json", "utf8"));
+    steps = stepsFor(
+      JSON.parse(fs.readFileSync(local + "/steps.json", "utf8")),
+    );
   } catch {}
   const next = JSON.stringify({ data, steps, available: fs.existsSync(dir) });
   if (next !== snapshot) {

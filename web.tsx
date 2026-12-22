@@ -252,7 +252,8 @@ function App() {
                 </b>
                 {current.errors ? (
                   <p>
-                    同一命令失败 {current.errors} 次，退出码 {current.code}
+                    {current.reason} 同一命令失败 {current.errors} 次，退出码{" "}
+                    {current.code}
                     。请回到 Codex
                     核对命令输出，确认是否为预期测试失败。未确认下游影响。
                   </p>

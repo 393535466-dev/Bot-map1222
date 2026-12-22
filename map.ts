@@ -38,7 +38,11 @@ export function paint(
     h = canvas.clientHeight;
   canvas.width = w * 2;
   canvas.height = h * 2;
-  const scale = Math.min(w / 820, h / 500) * zoom;
+  const scale =
+    Math.min(
+      w / (plots.length < 3 ? 800 : 1050),
+      h / (plots.length < 3 ? 490 : 605),
+    ) * zoom;
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
   camera.position.set(100, 81.65, 100);
   camera.lookAt(0, 0, 0);
@@ -167,7 +171,7 @@ export function paint(
     if (i % 3 === 1)
       for (let j = -2; j <= 2; j++)
         box(x + j * 0.27, y + 0.81, 0.27, 0.37, 30, 5, j % 2 ? col : "#fffbe8");
-    if (plots[i].errors) {
+    if (plots[i].errors && plots[i].state === "进行中") {
       let [u, v] = proj(x, y, h + 54);
       dot(u, v, 15 + 5 * Math.sin(t * 5), "#ff4e3233");
       dot(u, v, 11, "#ea4926");
@@ -373,21 +377,33 @@ export function paint(
         x = p.x + 0.38;
       }
       jobs.push([x + y, () => bot(x, y, i, active)]);
-      if (p.errors) {
+      if (p.errors && p.state === "进行中") {
         box(p.x + 0.88, p.y + 1, 0.08, 0.08, 0, 19, "#694834");
         box(p.x + 0.88, p.y + 1, 0.5, 0.08, 12, 9, "#f5643f");
       }
     });
     jobs.sort((a, b) => a[0] - b[0]).forEach((j) => j[1]());
     plots.forEach((p, i) => {
-      if (!history || !p.messages || p.road < 0 || p.peer !== plots[p.road].id)
-        return;
-      const [x, y] = walk(routes[i], Math.min(0.999, (t / 6) % 1));
-      const [a, b] = proj(x, y, 24);
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(a - 10, b - 6, 20, 13);
-      stroke([a - 10, b - 6], [a, b + 1], 2, "#de9438");
-      stroke([a, b + 1], [a + 10, b - 6], 2, "#de9438");
+      if (!history) return;
+      for (const peer of p.peers) {
+        const j = plots.findIndex((q) => q.id === peer);
+        if (j < 0) continue;
+        const route =
+          p.road === j
+            ? routes[i]
+            : plots[j].road === i
+              ? [...routes[j]].reverse()
+              : [
+                  [p.x, p.y],
+                  [plots[j].x, plots[j].y],
+                ];
+        const [x, y] = walk(route, Math.min(0.999, (t / 6) % 1));
+        const [a, b] = proj(x, y, 24);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(a - 10, b - 6, 20, 13);
+        stroke([a - 10, b - 6], [a, b + 1], 2, "#de9438");
+        stroke([a, b + 1], [a + 10, b - 6], 2, "#de9438");
+      }
     });
   }
   draw(performance.now());
