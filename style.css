@@ -254,3 +254,95 @@ article p {
     padding: 7px 10px;
   }
 }
+.percent {
+  font-size: 22px;
+  color: #527728;
+  font-weight: 750;
+}
+.toggle {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.summary {
+  position: relative;
+  z-index: 3;
+  padding-top: 14px;
+}
+.summary b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meter {
+  margin: 8px 0 5px;
+  background: #e5ebde;
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.meter div {
+  height: 100%;
+  background: #84af41;
+  transition: width 0.35s;
+}
+.checklist {
+  position: absolute;
+  top: 100%;
+  left: 5%;
+  right: 5%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 8px 30px #142d1920;
+  max-height: 235px;
+  overflow: auto;
+}
+.checklist div {
+  padding: 5px;
+  overflow-wrap: anywhere;
+}
+.checked {
+  color: #638546;
+}
+.next {
+  font-weight: bold;
+}
+.work {
+  display: block;
+  text-align: left;
+  white-space: normal;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+nav button {
+  text-align: left;
+}
+nav button > small {
+  flex: none;
+}
+nav {
+  max-height: 216px;
+}
+.event small {
+  flex: none;
+}
+@media (max-width: 850px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 168px;
+  }
+  nav button {
+    min-width: 0;
+    white-space: normal;
+    gap: 2px;
+    padding: 6px;
+    font-size: 12px;
+  }
+  nav button > small {
+    font-size: 10px;
+  }
+  section {
+    min-height: 502px;
+  }
+}

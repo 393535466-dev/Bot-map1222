@@ -1,3 +1,4 @@
+import { overview } from "./dashboard";
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { layout, paint } from "./map";
@@ -9,9 +10,11 @@ if (token) {
 const clock = (t) =>
   t ? new Date(t).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
 const title = (p, i) =>
-  p.parent
-    ? "协作员 " + String(i + 1).padStart(2, "0")
-    : "指挥部 " + String(i + 1).padStart(2, "0");
+  p.role
+    ? p.role
+    : p.parent
+      ? "协作员 " + String(i + 1).padStart(2, "0")
+      : "指挥部 " + String(i + 1).padStart(2, "0");
 const status = (p) =>
   p.state === "进行中" && Date.now() - p.at > 120000 ? "暂无新事件" : p.state;
 function App() {
@@ -51,8 +54,11 @@ function App() {
     plots.find((p) => p.id === pick) ||
     plots.find((p) => p.state === "进行中") ||
     plots[0];
-  const steps = idx === 0 ? snap?.steps || [] : [],
-    done = steps.filter((s) => s[1]).length;
+  const { steps, done, phase, percent, next } = overview(
+    project?.plan,
+    idx === 0 && !project?.planError ? snap?.steps || [] : [],
+  );
+  const [expanded, expand] = useState(false);
   const issues = plots.filter((p) => p.errors && p.state === "进行中");
   useLayoutEffect(() => {
     if (!canvas.current) return;
@@ -100,6 +106,7 @@ function App() {
           value={idx}
           onChange={(e) => {
             change(+e.target.value);
+            expand(false);
             select("");
             reset();
           }}
@@ -123,25 +130,60 @@ function App() {
         <section>
           <div className="summary">
             <div className="row">
-              <b>
-                {steps.length
-                  ? steps.find((s) => !s[1])?.[0] || "里程碑已完成"
-                  : project.name}
-              </b>
               <small>
-                {steps.length
-                  ? done + " / " + steps.length + " 里程碑 · 手动确认"
-                  : "项目完成度未知"}
+                {project.plan?.title ||
+                  (project.planError
+                    ? "计划读取失败"
+                    : steps.length
+                      ? "本机手动清单"
+                      : "当前项目")}
               </small>
+              {steps.length > 0 && (
+                <button
+                  className="toggle"
+                  aria-expanded={expanded}
+                  onClick={() => expand(!expanded)}
+                >
+                  {expanded ? "收起任务 ▴" : "查看任务 ▾"}
+                </button>
+              )}
             </div>
-            <div className="steps">
-              {steps.map(([s, d], i) => (
-                <div key={s} className={d ? "done" : i === done ? "now" : ""}>
-                  {d ? "✓ " : ""}
-                  {s}
+            <div className="row">
+              <b>{phase}</b>
+              <span className="percent">
+                {percent === null ? "完成度未知" : percent + "%"}
+              </span>
+            </div>
+            {steps.length > 0 && (
+              <>
+                <div className="meter">
+                  <div style={{ width: percent + "%" }} />
                 </div>
-              ))}
-            </div>
+                <div className="row">
+                  <small>
+                    {done} / {steps.length} 项已完成
+                  </small>
+                  <small>
+                    {project.plan ? "自动同步计划勾选" : "手动确认"}
+                  </small>
+                </div>
+                {expanded && (
+                  <div className="checklist">
+                    {steps.map(([name, checked], i) => (
+                      <div
+                        key={i}
+                        className={
+                          checked ? "checked" : i === next ? "next" : ""
+                        }
+                      >
+                        {checked ? "✓ " : i === next ? "▶ " : "○ "}
+                        {name}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
           <div
             className="world"
@@ -208,25 +250,36 @@ function App() {
             <small>{plots.length} AGENTS</small>
           </div>
           <nav>
-            {plots.map((p, i) => (
-              <button
-                className={current === p ? "active" : ""}
-                key={p.id}
-                onClick={() => choose(p)}
-              >
-                <span>{title(p, i)}</span>
-                <small>{status(p)}</small>
-              </button>
-            ))}
+            {[...plots]
+              .sort(
+                (a, b) =>
+                  Number(b.state === "进行中") - Number(a.state === "进行中"),
+              )
+              .map((p) => (
+                <button
+                  className={current === p ? "active" : ""}
+                  key={p.id}
+                  onClick={() => choose(p)}
+                >
+                  <span>
+                    {title(p, plots.indexOf(p))}
+                    <small className="work">
+                      {p.work || p.feed[0]?.label || "暂无活动"}
+                    </small>
+                  </span>
+                  <small>{status(p)}</small>
+                </button>
+              ))}
           </nav>
           {current && (
             <>
               <div className="row">
-                <b>{action}</b>
-                <small>{clock(current.at)}</small>
+                <b>{current.work || action}</b>
+                <small>{status(current)}</small>
               </div>
               <p>
-                已结束 {current.done} / {current.turns} 轮　 ·　
+                最近记录 {clock(current.at)}　·　已结束 {current.done} /{" "}
+                {current.turns} 轮　 ·　
                 {current.actions} 次活动
               </p>
               {current.parent && (

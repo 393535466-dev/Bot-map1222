@@ -1,3 +1,4 @@
+import { readPlan } from "./progress.ts";
 import { stepsFor } from "./events.ts";
 import http from "node:http";
 import { randomBytes } from "node:crypto";
@@ -9,8 +10,8 @@ import { scan } from "./reader.ts";
 const local = ".local";
 fs.mkdirSync(local, { recursive: true, mode: 0o700 });
 const token = process.env.BOTMAP_TOKEN || randomBytes(24).toString("hex"),
-  port = Number(process.env.PORT || 4317),
-  host = "127.0.0.1:" + port;
+  port = Number(process.env.PORT || 4317);
+let host = "";
 const roots = [
   ...new Set(
     (process.argv.length > 2 ? process.argv.slice(2) : ["."]).map((p) =>
@@ -57,7 +58,15 @@ server.on("upgrade", (req, socket, head) => {
   });
 });
 function poll() {
-  const data = scan(dir, roots, local + "/cache-v2");
+  const data = scan(dir, roots, local + "/cache-v4").map((project, i) => {
+    let plan = null;
+    try {
+      plan = readPlan(roots[i]);
+    } catch {
+      return { ...project, plan, planError: true };
+    }
+    return { ...project, plan };
+  });
   let steps = [];
   try {
     steps = stepsFor(
@@ -72,6 +81,10 @@ function poll() {
 }
 poll();
 server.listen(port, "127.0.0.1", () => {
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw Error("Missing local port");
+  host = "127.0.0.1:" + address.port;
   const url = "http://" + host + "/#" + token;
   fs.writeFileSync(local + "/url", url, { mode: 0o600 });
   console.log(url);

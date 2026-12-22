@@ -1,3 +1,4 @@
+import { roleName } from "./dashboard.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -69,6 +70,7 @@ export function scan(dir: string, roots: string[], cache: string) {
             cwd: path.resolve(m.cwd),
             changed: st.ctimeMs,
             id: hash(m.id),
+            role: roleName(m.source?.subagent?.thread_spawn?.agent_path),
             parent: m.source?.subagent?.thread_spawn?.parent_thread_id,
             pos: end + 1,
           };
@@ -93,6 +95,7 @@ export function scan(dir: string, roots: string[], cache: string) {
         }
         group.set(h.id, {
           id: h.id,
+          role: h.role,
           parent: h.parent ? hash(h.parent) : undefined,
           events,
         });
@@ -105,7 +108,10 @@ export function scan(dir: string, roots: string[], cache: string) {
     return groups.map((g, i) => ({
       name: path.basename(roots[i]),
       gaps,
-      nodes: world([...g.values()]),
+      nodes: world([...g.values()]).map((n) => ({
+        ...n,
+        role: g.get(n.id)?.role,
+      })),
     }));
   } finally {
     db.close();
