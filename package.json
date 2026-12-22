@@ -1,0 +1,1 @@
+{"name":"bot-map","private":true,"type":"module","scripts":{"test":"node --test test.mjs","build":"esbuild web.tsx --bundle --minify --outfile=dist/app.js","start":"npm run build && node server.ts"},"dependencies":{"esbuild":"^0.28.2","react":"^19.3.1","react-dom":"^19.3.1","three":"^0.188.0","ws":"^8.23.4"}}
